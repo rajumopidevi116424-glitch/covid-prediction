@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>COVID-19 Severity App</title>
+    <style>
+        :root {
+            --bg: linear-gradient(135deg, #f6efe5 0%, #e8f2f0 100%);
+            --panel: #ffffff;
+            --text: #1f2937;
+            --muted: #6b7280;
+            --accent: #0f766e;
+            --accent-dark: #115e59;
+            --danger: #b91c1c;
+            --danger-bg: #fee2e2;
+            --success: #166534;
+            --success-bg: #dcfce7;
+            --border: #d1d5db;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            font-family: "Segoe UI", sans-serif;
+            color: var(--text);
+            background: var(--bg);
+        }
+
+        .page {
+            max-width: 1100px;
+            margin: 0 auto;
+            padding: 24px;
+        }
+
+        .header {
+            margin-bottom: 20px;
+        }
+
+        .header h1 {
+            margin: 0 0 8px;
+            font-size: 2rem;
+        }
+
+        .header p {
+            margin: 0;
+            color: var(--muted);
+        }
+
+        .layout {
+            display: grid;
+            grid-template-columns: minmax(320px, 420px) 1fr;
+            gap: 20px;
+        }
+
+        .card {
+            background: var(--panel);
+            border-radius: 18px;
+            padding: 24px;
+            box-shadow: 0 14px 40px rgba(15, 23, 42, 0.08);
+        }
+
+        .status {
+            margin-bottom: 16px;
+            padding: 12px 14px;
+            border-radius: 12px;
+            font-size: 0.95rem;
+        }
+
+        .status-error {
+            background: var(--danger-bg);
+            color: var(--danger);
+        }
+
+        .status-success {
+            background: var(--success-bg);
+            color: var(--success);
+        }
+
+        .model-banner {
+            margin-bottom: 16px;
+            padding: 12px 14px;
+            border-radius: 12px;
+            background: #fff7ed;
+            color: #9a3412;
+        }
+
+        form {
+            display: grid;
+            gap: 14px;
+        }
+
+        label {
+            display: grid;
+            gap: 6px;
+            font-weight: 600;
+        }
+
+        input {
+            width: 100%;
+            padding: 11px 12px;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            font: inherit;
+        }
+
+        .helper {
+            margin: 4px 0 0;
+            color: var(--muted);
+            font-size: 0.92rem;
+        }
+
+        button {
+            border: none;
+            border-radius: 10px;
+            padding: 12px 16px;
+            font: inherit;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background 0.2s ease;
+        }
+
+        .primary-btn {
+            background: var(--accent);
+            color: #fff;
+        }
+
+        .primary-btn:hover {
+            background: var(--accent-dark);
+        }
+
+        .delete-btn {
+            background: #fff1f2;
+            color: var(--danger);
+            padding: 8px 12px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 12px;
+        }
+
+        th, td {
+            padding: 12px 10px;
+            border-bottom: 1px solid #e5e7eb;
+            text-align: center;
+        }
+
+        th {
+            color: var(--muted);
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+        }
+
+        .severity-1 {
+            color: var(--danger);
+            font-weight: 700;
+        }
+
+        .severity-0 {
+            color: var(--success);
+            font-weight: 700;
+        }
+
+        .empty-state {
+            margin: 16px 0 0;
+            color: var(--muted);
+            text-align: center;
+        }
+
+        .inline-form {
+            margin: 0;
+        }
+
+        @media (max-width: 860px) {
+            .layout {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <main class="page">
+        <section class="header">
+            <h1>COVID-19 Severity App</h1>
+            <p>Enter patient details, run an AdaBoost prediction, and keep a simple history log.</p>
+        </section>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="status status-{{ category }}">{{ message }}</div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        <section class="layout">
+            <div class="card">
+                <h2>Patient Assessment</h2>
+
+                {% if not model_ready %}
+                    <div class="model-banner">
+                        {{ prediction_notice }}
+                    </div>
+                {% endif %}
+
+                {% if model_warning %}
+                    <div class="model-banner">
+                        {{ model_warning }}
+                    </div>
+                {% endif %}
+
+                {% if not db_ready %}
+                    <div class="model-banner">
+                        {{ db_error }}
+                    </div>
+                {% endif %}
+
+                {% if db_notice %}
+                    <div class="model-banner">
+                        {{ db_notice }}
+                    </div>
+                {% endif %}
+
+                <form action="{{ url_for('predict') }}" method="post">
+                    <label>
+                        Age
+                        <input type="number" name="Age" min="0" max="120" required>
+                    </label>
+
+                    <label>
+                        SPO2 (%)
+                        <input type="number" name="SPO2" min="0" max="100" required>
+                    </label>
+
+                    <label>
+                        Temperature (°F)
+                        <input type="number" step="0.1" name="Temp" min="80" max="120" required>
+                    </label>
+
+                    <label>
+                        Respiratory Rate
+                        <input type="number" name="Respiratory rate(breaths per minute)" min="5" max="80" required>
+                    </label>
+
+                    <p class="helper">Fields not shown in this demo are automatically filled with 0 before prediction.</p>
+                    <button class="primary-btn" type="submit" {% if not db_ready %}disabled{% endif %}>Predict and Save</button>
+                </form>
+            </div>
+
+            <div class="card">
+                <h2>Prediction Logs</h2>
+                <p class="helper">Database: {{ db_path }}</p>
+
+                {% if records %}
+                    <table>
+                        <tr>
+                            <th>ID</th>
+                            <th>Age</th>
+                            <th>SPO2</th>
+                            <th>Result</th>
+                            <th>Confidence</th>
+                            <th>Action</th>
+                        </tr>
+                        {% for row in records %}
+                            <tr>
+                                <td>{{ row.id }}</td>
+                                <td>{{ row.age }}</td>
+                                <td>{{ row.spo2 }}%</td>
+                                <td class="severity-{{ row.prediction }}">
+                                    {{ "Severe" if row.prediction == 1 else "Normal" }}
+                                </td>
+                                <td>{{ "%.1f"|format(row.probability * 100) }}%</td>
+                                <td>
+                                    <form class="inline-form" action="{{ url_for('delete', record_id=row.id) }}" method="post">
+                                        <button class="delete-btn" type="submit">Delete</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </table>
+                {% else %}
+                    <p class="empty-state">No predictions saved yet.</p>
+                {% endif %}
+            </div>
+        </section>
+    </main>
+</body>
+</html>
